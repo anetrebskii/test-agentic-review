@@ -15,9 +15,13 @@ const TodoList: React.FC = () => {
     e.preventDefault();
     if (inputText.trim() === '') return;
     
+    // Max + 1 stays unique even when two todos are added within the same millisecond
+    const nextId = todos.reduce((max, todo) => Math.max(max, todo.id), 0) + 1;
+    const addedAt = new Date().toLocaleString();
+
     const newTodo: Todo = {
-      id: Date.now(),
-      text: inputText + ' date: ' + Date.now(),
+      id: nextId,
+      text: `${inputText.trim()} (added ${addedAt})`,
       completed: false
     };
     
