@@ -33,13 +33,13 @@ rules:
     - '**/*.js'
     - '**/*.jsx'
     prompt: >
-      Review these JavaScript code CHANGES focusing business logic and business rules.
+      Review these JavaScript code CHANGES focusing on specific business logic implementations and adherence to defined business rules.
 
   - include:
     - '**/*.css'
     - '**/*.scss'
     prompt: >
-      Review these CSS/SCSS code CHANGES focusing business logic and business rules.
+      Review these CSS/SCSS code CHANGES focusing on how they adhere to defined design principles and maintainability standards.
 
   - include:
     - '**/Dockerfile'

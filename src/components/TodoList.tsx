@@ -9,6 +9,46 @@ interface Todo {
   children: number[];
 }
 
+const addChildToParent = (todos: Todo[], parentId: number, childId: number): Todo[] =>
+  todos.map(todo =>
+    todo.id === parentId ? { ...todo, children: [...todo.children, childId] } : todo
+  );
+
+const removeChildFromParent = (todos: Todo[], parentId: number, childId: number): Todo[] =>
+  todos.map(todo =>
+    todo.id === parentId
+      ? { ...todo, children: todo.children.filter(id => id !== childId) }
+      : todo
+  );
+
+const getDescendantIds = (parentId: number, todos: Todo[]): number[] =>
+  todos
+    .filter(t => t.parentId === parentId)
+    .flatMap(child => [child.id, ...getDescendantIds(child.id, todos)]);
+
+const removeTodoWithDescendants = (todos: Todo[], id: number): Todo[] => {
+  const idsToRemove = [id, ...getDescendantIds(id, todos)];
+  return todos.filter(todo => !idsToRemove.includes(todo.id));
+};
+
+// Flip the todo; unchecking a parent also unchecks its direct children
+const toggleTodoAndChildren = (todos: Todo[], todo: Todo): Todo[] =>
+  todos.map(t => {
+    if (t.id === todo.id) return { ...t, completed: !t.completed };
+    if (t.parentId === todo.id && !todo.completed) return { ...t, completed: false };
+    return t;
+  });
+
+// A parent is completed exactly when all of its children are
+const syncParentCompletion = (todos: Todo[], parentId: number): Todo[] => {
+  const parent = todos.find(t => t.id === parentId);
+  if (!parent) return todos;
+  const allChildrenCompleted = parent.children.every(childId =>
+    todos.find(t => t.id === childId)?.completed
+  );
+  return todos.map(t => (t.id === parentId ? { ...t, completed: allChildrenCompleted } : t));
+};
+
 const TodoList: React.FC = () => {
   const [todos, setTodos] = useState<Todo[]>([]);
   const [inputText, setInputText] = useState('');
@@ -27,16 +67,9 @@ const TodoList: React.FC = () => {
     };
     
     setTodos(prevTodos => {
-      // If this is a subtask, update the parent's children array
-      if (parentId !== null) {
-        return prevTodos.map(todo => 
-          todo.id === parentId 
-            ? { ...todo, children: [...todo.children, newTodo.id] } 
-            : todo
-        ).concat(newTodo);
-      }
-      
-      return [...prevTodos, newTodo];
+      const withParentLink =
+        parentId !== null ? addChildToParent(prevTodos, parentId, newTodo.id) : prevTodos;
+      return [...withParentLink, newTodo];
     });
     
     setInputText('');
@@ -55,44 +88,8 @@ const TodoList: React.FC = () => {
     // Only toggle if it's not a parent task or if all children are completed
     if (!todo.completed || canBeToggled) {
       setTodos(prevTodos => {
-        // Update the todo and potentially its children
-        const updatedTodos = prevTodos.map(t => {
-          if (t.id === id) {
-            return { ...t, completed: !t.completed };
-          }
-          
-          // If parent is being unchecked, uncheck all children recursively
-          if (t.parentId === id && !todo.completed) {
-            return { ...t, completed: false };
-          }
-          
-          return t;
-        });
-        
-        // If this todo has a parent, check if parent needs to be updated
-        if (todo.parentId !== null) {
-          const parentTodo = updatedTodos.find(t => t.id === todo.parentId);
-          if (parentTodo) {
-            // Check if all siblings are now completed
-            const allSiblingsCompleted = parentTodo.children.every(childId => 
-              updatedTodos.find(t => t.id === childId)?.completed
-            );
-            
-            // If all siblings are completed, update parent too
-            if (allSiblingsCompleted) {
-              return updatedTodos.map(t => 
-                t.id === todo.parentId ? { ...t, completed: true } : t
-              );
-            }
-            
-            // If any sibling is not completed, ensure parent is not completed
-            return updatedTodos.map(t => 
-              t.id === todo.parentId ? { ...t, completed: false } : t
-            );
-          }
-        }
-        
-        return updatedTodos;
+        const toggled = toggleTodoAndChildren(prevTodos, todo);
+        return todo.parentId !== null ? syncParentCompletion(toggled, todo.parentId) : toggled;
       });
     }
   };
@@ -102,36 +99,12 @@ const TodoList: React.FC = () => {
     if (!todoToDelete) return;
     
     setTodos(prevTodos => {
-      // First, remove this todo from its parent's children array
-      let updatedTodos = prevTodos;
-      if (todoToDelete.parentId !== null) {
-        updatedTodos = updatedTodos.map(todo => 
-          todo.id === todoToDelete.parentId
-            ? { ...todo, children: todo.children.filter(childId => childId !== id) }
-            : todo
-        );
-      }
-      
-      // Get all descendant IDs to be removed
-      const idsToRemove = getDescendantIds(id, prevTodos);
-      idsToRemove.push(id); // Add the current ID
-      
-      // Filter out the deleted todo and all its descendants
-      return updatedTodos.filter(todo => !idsToRemove.includes(todo.id));
+      const unlinked =
+        todoToDelete.parentId !== null
+          ? removeChildFromParent(prevTodos, todoToDelete.parentId, id)
+          : prevTodos;
+      return removeTodoWithDescendants(unlinked, id);
     });
-  };
-  
-  // Helper function to get all descendant IDs recursively
-  const getDescendantIds = (parentId: number, todoList: Todo[]): number[] => {
-    const childIds: number[] = [];
-    const children = todoList.filter(t => t.parentId === parentId);
-    
-    children.forEach(child => {
-      childIds.push(child.id);
-      childIds.push(...getDescendantIds(child.id, todoList));
-    });
-    
-    return childIds;
   };
   
   // Add subtask to a specific parent

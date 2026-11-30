@@ -19,6 +19,9 @@ const TodoItem: React.FC<TodoItemProps> = ({
   onAddSubtask,
   hasChildren
 }) => {
+  // A parent task can only be checked once all of its subtasks are done
+  const isToggleBlocked = hasChildren && !completed;
+
   return (
     <div className="todo-item" style={{ 
       display: 'flex', 
@@ -34,7 +37,7 @@ const TodoItem: React.FC<TodoItemProps> = ({
         checked={completed}
         onChange={() => onToggle(id)}
         style={{ marginRight: '10px' }}
-        disabled={hasChildren && !completed}
+        disabled={isToggleBlocked}
       />
       <span
         style={{
@@ -74,7 +77,7 @@ const TodoItem: React.FC<TodoItemProps> = ({
           ✖
         </button>
       </div>
-      {hasChildren && !completed && (
+      {isToggleBlocked && (
         <div style={{ 
           position: 'absolute', 
           top: '-4px', 
